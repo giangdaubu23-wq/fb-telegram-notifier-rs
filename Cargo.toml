@@ -1,0 +1,54 @@
+[package]
+name = "fb-telegram-notifier"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.78"
+description = "Theo dõi bài đăng mới nhất từ các trang Facebook cụ thể và gửi thông báo qua Telegram Bot (Rust)"
+
+[lib]
+name = "fb_telegram_notifier"
+path = "src/lib.rs"
+
+[[bin]]
+name = "fb-telegram-notifier"
+path = "src/main.rs"
+
+[[bin]]
+name = "fb-login"
+path = "src/bin/fb_login.rs"
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+axum = { version = "0.7", features = ["macros"] }
+bytes = "1"
+chrono = { version = "0.4", features = ["serde", "clock"] }
+dotenvy = "0.15"
+futures-util = "0.3"
+hex = "0.4"
+html-escape = "0.2"
+http = "1"
+http-body-util = "0.1"
+percent-encoding = "2"
+quick-xml = "0.37"
+rand = "0.8"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "json", "multipart", "stream", "gzip", "charset", "http2"] }
+scraper = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "handshake"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["fs", "limit", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+unicode-normalization = "0.1"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"

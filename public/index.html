@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FB → Telegram Notifier | Theo dõi bài đăng Facebook</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">📡</div>
+        <div>
+          <h1>FB → Telegram Notifier</h1>
+          <p class="subtitle">Chọn trang Facebook cần theo dõi &amp; tự động báo bài đăng mới qua Telegram Bot</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="statusBadge" class="badge badge-idle">Đang tải...</span>
+        <button type="button" id="btnApiToken" class="btn btn-ghost btn-sm" title="Nhập hoặc xóa FB_API_TOKEN">🔑 API Token</button>
+        <button type="button" id="btnCheckAll" class="btn btn-primary">🔎 Kiểm tra các trang đã chọn</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="alertBanner" class="alert-banner hidden"></div>
+  </div>
+
+  <main class="container main-grid">
+    <!-- Cột trái: Quản lý & Chọn trang Facebook -->
+    <section class="col-main">
+      <!-- Form thêm trang mới -->
+      <div class="card">
+        <div class="card-header">
+          <h2>➕ Thêm trang Facebook cần theo dõi</h2>
+        </div>
+        <form id="addPageForm" class="form-grid">
+          <div class="field field-wide">
+            <label for="pageUrl">Link trang Facebook hoặc username *</label>
+            <input
+              id="pageUrl"
+              type="text"
+              placeholder="Ví dụ: https://www.facebook.com/quocanhld hoặc quocanhld"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="pageName">Tên hiển thị (tùy chọn)</label>
+            <input id="pageName" type="text" placeholder="Ví dụ: Quốc Anh" />
+          </div>
+          <div class="field">
+            <label for="pageMode">Nguồn đọc bài viết</label>
+            <select id="pageMode">
+              <option value="browser">Trình duyệt Cốc Cốc / Chrome (trực tiếp từ Facebook)</option>
+              <option value="rss">RSS Feed URL (RSS.app / FetchRSS / RSSHub)</option>
+            </select>
+          </div>
+          <div id="rssUrlField" class="field field-wide hidden">
+            <label for="pageRssUrl">Link RSS Feed *</label>
+            <input id="pageRssUrl" type="url" placeholder="https://rss.app/feeds/xxxx.xml" />
+          </div>
+          <div class="form-footer field-wide">
+            <label class="checkbox-inline">
+              <input id="pageEnabled" type="checkbox" checked />
+              Bật nhận thông báo ngay sau khi thêm
+            </label>
+            <button type="submit" class="btn btn-primary">Thêm trang</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Danh sách chọn trang thông báo -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>📋 Danh sách trang Facebook (<span id="enabledCount">0</span>/<span id="totalCount">0</span> đang bật)</h2>
+            <p class="hint">Bật/tắt công tắc bên trái mỗi trang để chọn trang nào sẽ gửi thông báo về Telegram.</p>
+          </div>
+          <div class="btn-group">
+            <button type="button" id="btnEnableAll" class="btn btn-ghost btn-sm" title="Chọn tất cả trang">Bật tất cả</button>
+            <button type="button" id="btnDisableAll" class="btn btn-ghost btn-sm" title="Bỏ chọn tất cả">Tắt tất cả</button>
+          </div>
+        </div>
+
+        <div id="pagesList" class="pages-list">
+          <div class="empty-state">Đang tải danh sách trang...</div>
+        </div>
+      </div>
+
+      <!-- Bài đăng mới phát hiện gần đây -->
+      <div class="card">
+        <div class="card-header">
+          <h2>📰 Bài đăng gần đây đã phát hiện</h2>
+          <button type="button" id="btnRefresh" class="btn btn-ghost btn-sm">↻ Làm mới</button>
+        </div>
+        <div id="postsList" class="posts-list">
+          <div class="empty-state">Chưa có bài đăng nào được ghi nhận. Hãy bấm "Quét" để kiểm tra lần đầu.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cột phải: Cấu hình Telegram, Lịch quét & Phiên Facebook -->
+    <aside class="col-side">
+      <!-- Cấu hình Telegram Bot -->
+      <div class="card">
+        <div class="card-header">
+          <h2>🤖 Cấu hình Telegram Bot</h2>
+          <span id="unsavedIndicator" class="tag tag-warn hidden">Chưa lưu</span>
+        </div>
+        <form id="settingsForm" class="stack-form">
+          <div class="field">
+            <label for="telegramBotToken">Telegram Bot Token (từ @BotFather)</label>
+            <input id="telegramBotToken" type="password" placeholder="123456789:AAH..." autocomplete="off" />
+            <span id="telegramTokenHint" class="hint hidden"></span>
+          </div>
+
+          <div class="field">
+            <label for="telegramChatId">Chat ID / Group ID / Channel ID</label>
+            <div class="input-row">
+              <input id="telegramChatId" type="text" placeholder="Ví dụ: 123456789 hoặc -100..." />
+              <button type="button" id="btnDetectChat" class="btn btn-ghost btn-sm" title="Tự tìm Chat ID từ tin nhắn gần nhất gửi cho Bot">
+                Tìm ID
+              </button>
+            </div>
+            <div id="detectedChats" class="detected-chats hidden"></div>
+          </div>
+
+          <div class="two-cols">
+            <div class="field">
+              <label for="checkIntervalMinSeconds">Quét ngẫu nhiên từ (giây)</label>
+              <input id="checkIntervalMinSeconds" type="number" min="3" max="86400" value="13" />
+            </div>
+            <div class="field">
+              <label for="checkIntervalMaxSeconds">Đến tối đa (giây)</label>
+              <input id="checkIntervalMaxSeconds" type="number" min="3" max="86400" value="15" />
+            </div>
+          </div>
+
+          <div class="two-cols">
+            <div class="field">
+              <label for="activeStartTime">Giờ bắt đầu chạy</label>
+              <input id="activeStartTime" type="time" value="16:00" />
+            </div>
+            <div class="field">
+              <label for="activeEndTime">Giờ kết thúc chạy</label>
+              <input id="activeEndTime" type="time" value="22:00" />
+            </div>
+          </div>
+
+          <div class="two-cols">
+            <div class="field">
+              <label for="maxPostsPerCheck">Số bài đọc mỗi lần</label>
+              <input id="maxPostsPerCheck" type="number" min="1" max="15" value="5" />
+            </div>
+            <div class="field">
+              <label for="maxPostAgeMinutes">Chỉ báo bài mới trong (phút)</label>
+              <input id="maxPostAgeMinutes" type="number" min="0" max="43200" value="60" />
+            </div>
+          </div>
+
+          <div class="toggles-group">
+            <label class="checkbox-inline">
+              <input id="autoCheckEnabled" type="checkbox" checked />
+              Bật tự động kiểm tra theo lịch
+            </label>
+            <label class="checkbox-inline">
+              <input id="activeHoursEnabled" type="checkbox" checked />
+              <span>Chỉ chạy tự động trong khung giờ đã đặt (<span id="activeHoursRangeLabel">16:00 – 22:00</span>)</span>
+            </label>
+            <label class="checkbox-inline">
+              <input id="sendPhoto" type="checkbox" checked />
+              Gửi kèm hình ảnh bài viết (nếu có)
+            </label>
+            <label class="checkbox-inline">
+              <input id="firstRunNotifyLatest" type="checkbox" />
+              Gửi ngay bài mới nhất ở lần quét đầu tiên
+            </label>
+            <label class="checkbox-inline">
+              <input id="enableBotCommands" type="checkbox" checked />
+              Cho phép điều khiển qua Telegram (/start, /list; lệnh quản trị chỉ dành cho Admin)
+            </label>
+            <label class="checkbox-inline">
+              <input id="allowPublicBotAccess" type="checkbox" />
+              Cho phép tài khoản Telegram khác đăng ký nhận thông báo (mặc định tắt để bảo mật)
+            </label>
+            <label class="checkbox-inline">
+              <input id="headless" type="checkbox" checked />
+              Chạy trình duyệt ẩn nền (Headless)
+            </label>
+          </div>
+
+          <div class="field">
+            <label for="botAccessPin">Mã PIN mở khóa bot (tùy chọn — áp dụng khi bật truy cập công khai)</label>
+            <input id="botAccessPin" type="password" placeholder="Để trống nếu không yêu cầu mã PIN" autocomplete="off" />
+            <label id="clearBotAccessPinRow" class="checkbox-inline hidden">
+              <input id="clearBotAccessPin" type="checkbox" />
+              Xóa mã PIN hiện tại khi lưu
+            </label>
+          </div>
+
+          <div class="field">
+            <label for="chromePathDisplay">Đường dẫn trình duyệt (chỉ đọc — cấu hình qua <code>CHROME_PATH</code> trong <code>.env</code>)</label>
+            <input
+              id="chromePathDisplay"
+              type="text"
+              readonly
+              disabled
+              placeholder="Tự động nhận diện (cấu hình CHROME_PATH trong .env nếu cần)"
+            />
+            <span class="hint">Vì lý do bảo mật, đường dẫn trình duyệt chỉ cấu hình qua biến môi trường <code>CHROME_PATH</code> trong file <code>.env</code>.</span>
+          </div>
+
+          <div class="btn-row">
+            <button type="submit" id="btnSaveSettings" class="btn btn-primary">💾 Lưu cài đặt</button>
+            <button type="button" id="btnTestTelegram" class="btn btn-secondary">✉️ Gửi tin thử</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Danh sách tài khoản Telegram đang kết nối -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>👥 Tài khoản Telegram kết nối (<span id="subCount">0</span>)</h2>
+            <p class="hint">Các tài khoản Telegram được cấp phép nhắn <code>/start</code> tới bot sẽ xuất hiện tại đây để nhận thông báo bài mới.</p>
+          </div>
+        </div>
+        <div id="subscribersList" class="pages-list">
+          <div class="empty-state">Chưa có tài khoản phụ nào kết nối. Hãy mở bot trên điện thoại và bấm Start.</div>
+        </div>
+      </div>
+
+      <!-- Phiên đăng nhập Facebook (cần cho trang cá nhân/giới hạn) -->
+      <div class="card">
+        <div class="card-header">
+          <h2>🔐 Xác thực Facebook</h2>
+        </div>
+        <p class="hint">
+          Fanpage công khai có thể quét trực tiếp. Với <b>trang cá nhân</b> bị Facebook ẩn khi chưa đăng nhập, hãy dùng 1 trong 2 cách:
+          <br />• Chạy file <code>login-facebook.bat</code> trong thư mục dự án (đảm bảo cửa sổ trình duyệt hiện nổi trên Desktop), hoặc bấm nút mở trực tiếp bên dưới (nếu bạn tự chạy qua <code>start.bat</code>).
+          <br />• Hoặc dùng <b>Cookie-Editor</b> trên tab Facebook đang đăng nhập (cần đủ cả <code>c_user</code> và <code>xs</code>) → Export JSON → bấm <b>🍪 Dán Cookies</b>.
+        </p>
+
+        <div class="auth-status" id="authStatus"></div>
+
+        <div class="btn-row" style="margin-top: 10px;">
+          <button type="button" id="btnOpenFbLogin" class="btn btn-primary btn-sm">🌐 Mở trình duyệt đăng nhập FB</button>
+          <button type="button" id="btnCancelFbLogin" class="btn btn-danger-ghost btn-sm hidden">✖ Đóng cửa sổ đăng nhập</button>
+          <button type="button" id="btnToggleCookieBox" class="btn btn-ghost btn-sm">🍪 Dán Cookies</button>
+          <button type="button" id="btnClearSession" class="btn btn-danger-ghost btn-sm hidden">Xóa phiên trình duyệt</button>
+          <button type="button" id="btnDeleteCookies" class="btn btn-danger-ghost btn-sm hidden">Xóa Cookies</button>
+        </div>
+
+        <div id="cookieBox" class="cookie-box hidden">
+          <textarea
+            id="cookiesJsonInput"
+            rows="4"
+            placeholder='Hỗ trợ mảng JSON từ tiện ích "Cookie-Editor" HOẶC chuỗi Cookie thô: c_user=...; xs=...;'
+          ></textarea>
+          <button type="button" id="btnSaveCookies" class="btn btn-primary btn-sm" style="margin-top: 8px;">Lưu Cookies</button>
+        </div>
+      </div>
+
+      <!-- Nhật ký hoạt động -->
+      <div class="card">
+        <div class="card-header">
+          <h2>📜 Nhật ký hoạt động</h2>
+        </div>
+        <div id="logsList" class="logs-list">
+          <div class="empty-state">Chưa có nhật ký.</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- FB_API_TOKEN Auth Modal -->
+  <div id="apiTokenModal" class="hidden" role="dialog" aria-modal="true" style="position:fixed;inset:0;background:rgba(2,6,23,0.75);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999;">
+    <div class="card" style="max-width:420px;width:100%;margin:0;">
+      <div class="card-header">
+        <h2>🔑 Nhập FB_API_TOKEN</h2>
+      </div>
+      <p class="hint" style="margin-bottom:10px;">
+        Server đang bật xác thực <code>FB_API_TOKEN</code>. Nhập token để mở khóa dashboard trong phiên trình duyệt này.
+      </p>
+      <form id="apiTokenForm" class="stack-form" autocomplete="off">
+        <div class="field">
+          <input id="apiTokenInput" type="password" placeholder="Dán FB_API_TOKEN từ file .env..." autocomplete="off" />
+        </div>
+        <div id="apiTokenError" class="hint" style="color:#fda4af;"></div>
+        <div class="btn-row" style="justify-content:flex-end;margin-top:8px;">
+          <button type="button" id="btnClearApiToken" class="btn btn-danger-ghost btn-sm">Xóa Token</button>
+          <button type="button" id="btnCloseApiToken" class="btn btn-ghost btn-sm">Đóng</button>
+          <button type="submit" id="btnSaveApiToken" class="btn btn-primary btn-sm">Lưu &amp; Tải lại</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
